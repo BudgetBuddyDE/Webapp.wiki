@@ -1,7 +1,7 @@
 # Table of Contents
 
-- [Installation](./Installation.md)
-- [Database](./Database.md)
+- [Installation](./Installation)
+- [Database](./Database)
 
 # Credits
 

@@ -103,7 +103,9 @@ alter table "public"."transactions"
   enable row level security;
 ```
 
-**All**
+**All _(for authentificated)_**
+
+_Used for the [web-app](https://github.com/BudgetBuddyDE/Webapp)_
 
 ```sql
 CREATE POLICY "Users can handle their transactions." ON "public"."transactions"
@@ -111,6 +113,18 @@ AS PERMISSIVE FOR ALL
 TO public
 USING ((uid() = created_by))
 WITH CHECK ((uid() = created_by))
+```
+
+**All _(all, insert alone won't work)_**
+
+_Used for the [subscription-service](https://github.com/BudgetBuddyDE/Subscription-Service)_
+
+```sql
+CREATE POLICY "Subscription-Service can insert transactions." ON "public"."transactions"
+AS PERMISSIVE FOR ALL
+TO authenticated
+USING ((email() = 'EMAIL'::text))
+WITH CHECK ((email() = 'EMAIL'::text))
 ```
 
 ---
@@ -158,14 +172,27 @@ alter table "public"."transactions"
   enable row level security;
 ```
 
-**All**
+**All _(for authentificated)_**
+
+_Used for the [app](https://github.com/BudgetBuddyDE/Webapp)_
 
 ```sql
-CREATE POLICY "Users can handle their transactions." ON "public"."transactions"
+CREATE POLICY "Authentificated users can handle their subscription." ON "public"."subscriptions"
 AS PERMISSIVE FOR ALL
-TO public
+TO authenticated
 USING ((uid() = created_by))
 WITH CHECK ((uid() = created_by))
+```
+
+**Select _(for Subscription-Service)_**
+
+_Used for the [subscription-service](https://github.com/BudgetBuddyDE/Subscription-Service)_
+
+```sql
+CREATE POLICY "Subscription-Service can select subscriptions." ON "public"."subscriptions"
+AS PERMISSIVE FOR SELECT
+TO authenticated
+USING ((email() = 'EMAIL'::text))
 ```
 
 ---
@@ -265,5 +292,3 @@ TO public
 USING ((uid() = created_by))
 WITH CHECK ((uid() = created_by))
 ```
-
----

@@ -1,5 +1,12 @@
 # Database
 
+* [TL;DR;](#tldr)
+* [`profiles`](#profiles)
+* [`transactions`](#transactions)
+* [`subscriptions`](#subscriptions)
+* [`categories`](#categories)
+* [`paymentMethods`](#paymentMethods)
+
 ## TL;DR;
 
 > TODO: Add file which contains the statements to setup the database in an Supabase-environment
@@ -154,14 +161,14 @@ create table subscriptions (
 **Enable**
 
 ```sql
-alter table "public"."transactions"
+alter table "public"."subscriptions"
   enable row level security;
 ```
 
 **All**
 
 ```sql
-CREATE POLICY "Users can handle their transactions." ON "public"."transactions"
+CREATE POLICY "Users can handle their subscriptions." ON "public"."subscriptions"
 AS PERMISSIVE FOR ALL
 TO public
 USING ((uid() = created_by))

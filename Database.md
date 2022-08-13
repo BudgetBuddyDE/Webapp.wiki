@@ -1,8 +1,64 @@
 # Database
 
+- [TL;DR;](#tldr)
+- [Views](#views)
+- [`profiles`](#profiles)
+- [`transactions`](#transactions)
+- [`subscriptions`](#subscriptions)
+- [`categories`](#categories)
+- [`paymentMethods`](#paymentMethods)
+
 ## TL;DR;
 
 > TODO: Add file which contains the statements to setup the database in an Supabase-environment
+
+## Views
+
+### `AllTimeExpenses`
+
+```sql
+CREATE OR REPLACE
+  VIEW "AllTimeExpenses"
+  AS SELECT
+    SUM(transactions.amount),
+    json_build_object('id', categories.id,'name',categories.name, 'description', categories.description) as category,
+    transactions.created_by
+  FROM
+    transactions
+  INNER JOIN categories
+    ON categories.id = transactions.category
+  AND transactions.amount < 0
+  AND transactions.date <= now()
+  GROUP BY
+    categories.id,
+    transactions.created_by;
+```
+
+### `CurrentMonthExpenses`
+
+```sql
+CREATE OR REPLACE
+  VIEW "CurrentMonthExpenses"
+  AS SELECT
+    SUM(transactions.amount),
+    json_build_object('id', categories.id,'name',categories.name, 'description', categories.description) as category,
+    transactions.created_by
+  FROM
+    transactions
+  INNER JOIN categories
+    ON categories.id = transactions.category
+  AND
+    transactions.amount < 0
+  AND
+    transactions.date <= now()
+  AND
+    extract(month FROM transactions.date) = extract(month FROM now())
+  AND
+    extract(year FROM transactions.date) = extract(year FROM now())
+  GROUP BY
+    categories.id,
+    transactions.created_by;
+```
 
 ## `profiles`
 
@@ -168,7 +224,7 @@ create table subscriptions (
 **Enable**
 
 ```sql
-alter table "public"."transactions"
+alter table "public"."subscriptions"
   enable row level security;
 ```
 

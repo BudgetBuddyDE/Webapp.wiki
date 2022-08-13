@@ -1,7 +1,7 @@
 # Database
 
 * [TL;DR;](#tldr)
-* [`Views`](#views)
+* [Views](#views)
 * [`profiles`](#profiles)
 * [`transactions`](#transactions)
 * [`subscriptions`](#subscriptions)

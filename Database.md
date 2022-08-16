@@ -60,6 +60,38 @@ CREATE OR REPLACE
     transactions.created_by;
 ```
 
+### `DailyIncome`
+
+```sql
+CREATE OR REPLACE
+  VIEW "DailyIncome"
+  AS SELECT 
+      transactions.date::DATE,
+      sum(transactions.amount),
+      transactions.created_by
+    FROM transactions
+    WHERE transactions.amount > 0
+    AND transactions.date < now()
+    GROUP BY 1, transactions.created_by
+    ORDER BY transactions.date::DATE ASC;
+```
+
+### `DailyExpense`
+
+```sql
+CREATE OR REPLACE
+  VIEW "DailyExpense"
+  AS SELECT 
+      transactions.date::DATE,
+      sum(transactions.amount),
+      transactions.created_by
+    FROM transactions
+    WHERE transactions.amount < 0
+    AND transactions.date < now()
+    GROUP BY 1, transactions.created_by
+    ORDER BY transactions.date::DATE ASC;
+```
+
 ## `profiles`
 
 ### Columns

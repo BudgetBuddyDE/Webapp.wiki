@@ -2,8 +2,19 @@
 
 - [TL;DR;](#tldr)
 - [Views](#views)
+  - [`AllTimeExpenses`](#alltimeexpenses)
+  - [`AllTimeIncome`](#alltimeincome)
+  - [`BudgetProgress`](#)
+  - [`CurrentMonthExpenses`](#currentmonthexpenses)
+  - [`CurrentMonthIncome`](#)
+  - [`DailyIncome`](#dailyincome)
+  - [`DailyExpense`](#dailyexpense)
+- [RPCs](#rpcs)
+  - [`getIncome`](#getincomeuserid-uuid-startdate-date-enddate-date)
+  - [`getExpense`](#getexpensesuserid-uuid-startdate-date-enddate-date)
 - [`profiles`](#profiles)
 - [`transactions`](#transactions)
+- [`budget`](#budget)
 - [`subscriptions`](#subscriptions)
 - [`categories`](#categories)
 - [`paymentMethods`](#paymentMethods)
@@ -34,6 +45,57 @@ CREATE OR REPLACE
     transactions.created_by;
 ```
 
+### `AllTimeIncome`
+
+```sql
+CREATE OR REPLACE
+  VIEW "AllTimeIncome"
+  AS SELECT
+    SUM(transactions.amount),
+    json_build_object('id', categories.id,'name',categories.name, 'description', categories.description) as category,
+    transactions.created_by
+  FROM
+    transactions
+  INNER JOIN categories
+    ON categories.id = transactions.category
+  AND transactions.amount > 0
+  AND transactions.date <= now()
+  GROUP BY
+    categories.id,
+    transactions.created_by;
+```
+
+### `BudgetProgress`
+
+```sql
+CREATE OR REPLACE
+  VIEW "BudgetProgress"
+  AS SELECT
+    budget.id,
+    json_build_object('id', categories.id,'name',categories.name, 'description', categories.description) as category,
+    budget.budget,
+    (SELECT
+        SUM(transactions.amount)
+      FROM
+        transactions
+      WHERE
+        transactions.amount < 0
+      AND
+        transactions.date <= now()
+      AND
+        extract(month FROM transactions.date) = extract(month FROM now())
+      AND
+        extract(year FROM transactions.date) = extract(year FROM now())
+      AND transactions.category = budget.category
+    ) as "currentlySpent",
+    budget.created_by,
+    budget.inserted_at,
+    budget.updated_at
+  FROM budget
+  LEFT JOIN categories
+    ON categories.id = budget.category;
+```
+
 ### `CurrentMonthExpenses`
 
 ```sql
@@ -60,12 +122,38 @@ CREATE OR REPLACE
     transactions.created_by;
 ```
 
+### `CurrentMonthIncome`
+
+```sql
+CREATE OR REPLACE
+  VIEW "CurrentMonthIncome"
+  AS SELECT
+    SUM(transactions.amount),
+    json_build_object('id', categories.id,'name',categories.name, 'description', categories.description) as category,
+    transactions.created_by
+  FROM
+    transactions
+  INNER JOIN categories
+    ON categories.id = transactions.category
+  AND
+    transactions.amount > 0
+  AND
+    transactions.date <= now()
+  AND
+    extract(month FROM transactions.date) = extract(month FROM now())
+  AND
+    extract(year FROM transactions.date) = extract(year FROM now())
+  GROUP BY
+    categories.id,
+    transactions.created_by;
+```
+
 ### `DailyIncome`
 
 ```sql
 CREATE OR REPLACE
   VIEW "DailyIncome"
-  AS SELECT 
+  AS SELECT
       transactions.date::DATE,
       sum(transactions.amount),
       transactions.created_by
@@ -81,7 +169,7 @@ CREATE OR REPLACE
 ```sql
 CREATE OR REPLACE
   VIEW "DailyExpense"
-  AS SELECT 
+  AS SELECT
       transactions.date::DATE,
       sum(transactions.amount),
       transactions.created_by
@@ -91,6 +179,78 @@ CREATE OR REPLACE
     GROUP BY 1, transactions.created_by
     ORDER BY transactions.date::DATE ASC;
 ```
+
+---
+
+## RPCs
+
+### `getIncome(userId uuid, startDate Date, endDate Date)`
+
+```sql
+CREATE OR REPLACE
+FUNCTION "getIncome"("userId" uuid, "startDate" Date, "endDate" Date)
+RETURNS TABLE (
+  sum float8,
+  category json,
+  created_by uuid
+)
+as $$
+  SELECT
+      SUM(transactions.amount),
+      json_build_object('id', categories.id,'name',categories.name, 'description', categories.description) as category,
+      transactions.created_by
+    FROM
+      transactions
+    INNER JOIN categories
+      ON categories.id = transactions.category
+    AND
+      transactions.amount > 0
+    AND
+      transactions.date::DATE >= "startDate"
+    AND
+      transactions.date::DATE <= "endDate"
+    WHERE
+      transactions.created_by = "userId"
+    GROUP BY
+      categories.id,
+      transactions.created_by;
+$$ language sql;
+```
+
+### `getExpenses(userId uuid, startDate Date, endDate Date)`
+
+```sql
+CREATE OR REPLACE
+FUNCTION "getExpense"("userId" uuid, "startDate" Date, "endDate" Date)
+RETURNS TABLE (
+  sum float8,
+  category json,
+  created_by uuid
+)
+as $$
+  SELECT
+      SUM(transactions.amount),
+      json_build_object('id', categories.id,'name',categories.name, 'description', categories.description) as category,
+      transactions.created_by
+    FROM
+      transactions
+    INNER JOIN categories
+      ON categories.id = transactions.category
+    AND
+      transactions.amount < 0
+    AND
+      transactions.date::DATE >= "startDate"
+    AND
+      transactions.date::DATE <= "endDate"
+    WHERE
+      transactions.created_by = "userId"
+    GROUP BY
+      categories.id,
+      transactions.created_by;
+$$ language sql;
+```
+
+---
 
 ## `profiles`
 
@@ -213,6 +373,53 @@ AS PERMISSIVE FOR ALL
 TO authenticated
 USING ((email() = 'EMAIL'::text))
 WITH CHECK ((email() = 'EMAIL'::text))
+```
+
+---
+
+## `budget`
+
+### Columns
+
+| Column        | Type         | Description                          |
+| ------------- | ------------ | ------------------------------------ |
+| `id`          | `int8`       | `PK`                                 |
+| `category`    | `int8`       | `FK` `category` -> `categories.id`   |
+| `budget`      | `float8`     |                                      |
+| `created_by`  | `uuid`       | `FK` `created_by` -> `auth.users.id` |
+| `inserted_at` | `timestampz` |                                      |
+| `updated_at`  | `timestampz` |                                      |
+
+### SQL
+
+```sql
+create table budget (
+  id bigint generated by default as identity primary key,
+  category bigint references public.categories not null,
+  budget float not null,
+  created_by uuid references auth.users not null,
+  inserted_at timestamp with time zone default timezone('utc'::text, now()) not null,
+  updated_at timestamp with time zone default timezone('utc'::text, now()) not null
+);
+```
+
+### Policies
+
+**Enable**
+
+```sql
+alter table "public"."budget"
+  enable row level security;
+```
+
+**All**
+
+```sql
+CREATE POLICY "Users can handle their budget." ON "public"."transactions"
+AS PERMISSIVE FOR ALL
+TO public
+USING ((uid() = created_by))
+WITH CHECK ((uid() = created_by))
 ```
 
 ---

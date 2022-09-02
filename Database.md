@@ -40,7 +40,7 @@ CREATE OR REPLACE
   INNER JOIN categories
     ON categories.id = transactions.category
   AND transactions.amount < 0
-  AND transactions.date <= now()
+  AND transactions.date::DATE <= now()::DATE
   GROUP BY
     categories.id,
     transactions.created_by;
@@ -60,7 +60,7 @@ CREATE OR REPLACE
   INNER JOIN categories
     ON categories.id = transactions.category
   AND transactions.amount > 0
-  AND transactions.date <= now()
+  AND transactions.date::DATE <= now()::DATE
   GROUP BY
     categories.id,
     transactions.created_by;
@@ -82,7 +82,7 @@ CREATE OR REPLACE
       WHERE
         transactions.amount < 0
       AND
-        transactions.date <= now()
+        transactions.date::DATE <= now()::DATE
       AND
         extract(month FROM transactions.date) = extract(month FROM now())
       AND
@@ -113,7 +113,7 @@ CREATE OR REPLACE
   AND
     transactions.amount < 0
   AND
-    transactions.date <= now()
+    transactions.date::DATE <= now()::DATE
   AND
     extract(month FROM transactions.date) = extract(month FROM now())
   AND
@@ -139,7 +139,7 @@ CREATE OR REPLACE
   AND
     transactions.amount > 0
   AND
-    transactions.date <= now()
+    transactions.date::DATE <= now()::DATE
   AND
     extract(month FROM transactions.date) = extract(month FROM now())
   AND
@@ -160,7 +160,7 @@ CREATE OR REPLACE
       transactions.created_by
     FROM transactions
     WHERE transactions.amount > 0
-    AND transactions.date < now()
+    AND transactions.date::DATE < now()::DATE
     GROUP BY 1, transactions.created_by
     ORDER BY transactions.date::DATE ASC;
 ```
@@ -176,7 +176,7 @@ CREATE OR REPLACE
       transactions.created_by
     FROM transactions
     WHERE transactions.amount < 0
-    AND transactions.date < now()
+    AND transactions.date::DATE < now()::DATE
     GROUP BY 1, transactions.created_by
     ORDER BY transactions.date::DATE ASC;
 ```

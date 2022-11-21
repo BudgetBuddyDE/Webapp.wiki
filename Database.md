@@ -160,7 +160,7 @@ CREATE OR REPLACE
       transactions.created_by
     FROM transactions
     WHERE transactions.amount > 0
-    AND transactions.date::DATE < now()::DATE
+    AND transactions.date::DATE <= now()::DATE
     GROUP BY 1, transactions.created_by
     ORDER BY transactions.date::DATE ASC;
 ```
@@ -176,7 +176,7 @@ CREATE OR REPLACE
       transactions.created_by
     FROM transactions
     WHERE transactions.amount < 0
-    AND transactions.date::DATE < now()::DATE
+    AND transactions.date::DATE <= now()::DATE
     GROUP BY 1, transactions.created_by
     ORDER BY transactions.date::DATE ASC;
 ```
@@ -250,64 +250,6 @@ as $$
       transactions.created_by;
 $$ language sql;
 ```
-
----
-
-## `profiles`
-
-### Columns
-
-| Column       | Type         | Description            |
-| ------------ | ------------ | ---------------------- |
-| `id`         | `uuid`       | `id`-> `auth.users.id` |
-| `username`   | `text`       |                        |
-| `updated_at` | `timestampz` |                        |
-
-### SQL
-
-```sql
-create table profiles (
-  id uuid references auth.users not null,
-  updated_at timestamp with time zone,
-  username text unique,
-
-  primary key (id),
-  unique(username),
-  constraint username_length check (char_length(username) >= 3)
-);
-```
-
-### Policies
-
-**Enable**
-
-```sql
-alter table profiles
-  enable row level security;
-```
-
-**Select**
-
-```sql
-create policy "Public profiles are viewable by everyone." on profiles
-  for select using (true);
-```
-
-**Create**
-
-```sql
-create policy "Users can insert their own profile." on profiles
-  for insert with check (auth.uid() = id);
-```
-
-**Update**
-
-```sql
-create policy "Users can update own profile." on profiles
-  for update using (auth.uid() = id);
-```
-
----
 
 ## `transactions`
 

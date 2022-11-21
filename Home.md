@@ -2,6 +2,7 @@
 
 - [Installation](./Installation)
 - [Database](./Database)
+- [Storage](./Storage)
 
 # Credits
 

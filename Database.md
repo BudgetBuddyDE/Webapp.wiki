@@ -10,6 +10,7 @@
   - [`DailyIncome`](#dailyincome)
   - [`DailyExpense`](#dailyexpense)
 - [RPCs](#rpcs)
+  - [`get_daily_transactions`](#getdailytransactionsstartdate-date-enddate-date-requesteddata-text)
   - [`getIncome`](#getincomeuserid-uuid-startdate-date-enddate-date)
   - [`getExpense`](#getexpensesuserid-uuid-startdate-date-enddate-date)
 - [`profiles`](#profiles)
@@ -184,6 +185,34 @@ CREATE OR REPLACE
 ---
 
 ## RPCs
+
+### `get_daily_transactions(start_date date, end_date date, requested_data text)`
+
+```sql
+CREATE OR REPLACE FUNCTION get_daily_transactions(start_date date, end_date date, requested_data text)
+    RETURNS TABLE(date date, amount double precision)
+    LANGUAGE sql
+AS $$
+  SELECT
+        dates.transaction_date as date,
+        (SELECT COALESCE(SUM(t.amount), 0)
+          FROM transactions t
+          WHERE date_trunc('day', t.date) = dates.transaction_date
+            AND requested_data = TRIM(requested_data)
+            AND (
+              (requested_data = 'INCOME' AND t.amount >= 0)
+              OR (requested_data = 'SPENDINGS' AND t.amount <= 0)
+              OR (requested_data = 'BALANCE')
+            ))
+      FROM (
+        SELECT generate_series(start_date, end_date, '1 day') AS transaction_date
+      ) AS dates
+      GROUP BY
+        dates.transaction_date
+      ORDER BY
+        dates.transaction_date ASC;
+$$;
+```
 
 ### `getIncome(userId uuid, startDate Date, endDate Date)`
 

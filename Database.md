@@ -11,6 +11,10 @@
   - [`DailyExpense`](#dailyexpense)
 - [RPCs](#rpcs)
   - [`get_daily_transactions`](#getdailytransactionsstartdate-date-enddate-date-requesteddata-text)
+  - [`get_category_stats`](#get-category-stats-type-text)
+  - [`get_pm_stats`](#get-pm-stats-type-text)
+  - [`get_monthly_balance`](#get-monthly-balance-months-bigint)
+  - [`get_monthly_balance_avg`](#get-monthly-balance-avg-months-bigint)
   - [`getIncome`](#getincomeuserid-uuid-startdate-date-enddate-date)
   - [`getExpense`](#getexpensesuserid-uuid-startdate-date-enddate-date)
 - [`profiles`](#profiles)
@@ -212,7 +216,105 @@ AS $$
       ORDER BY
         dates.transaction_date ASC;
 $$;
+
 ```
+
+---
+
+### `get_category_stats(type text)`
+
+> Possible type values are "COUNT" | "EARNINGS" | "SPENDINGS"
+
+```sql
+create function get_category_stats(type text)
+    returns TABLE(value double precision, category jsonb)
+    language sql
+as
+$$
+  SELECT
+        CASE
+           WHEN type = 'COUNT' THEN COUNT(t."category")
+           WHEN type = 'EARNINGS' OR type = 'SPENDINGS' THEN SUM(t."amount")
+        END "value",
+        json_build_object('id', "categories".id,'name',"categories".name, 'description', "categories".description) as "category"
+      FROM transactions t
+      LEFT JOIN "categories"
+        ON "categories".id = t."category"
+      WHERE
+        (type = 'EARNINGS' AND t.amount > 0) OR (type = 'SPENDINGS' AND t.amount < 0) OR (type = 'COUNT')
+      GROUP BY
+        t."category", "categories".id;
+$$;
+```
+
+---
+
+### `get_pm_stats(type text)`
+
+> Possible type values are "COUNT" | "EARNINGS" | "SPENDINGS"
+
+```sql
+create function get_pm_stats(type text)
+    returns TABLE(value double precision, "paymentMethod" jsonb)
+    language sql
+as
+$$
+  SELECT
+        CASE
+           WHEN type = 'COUNT' THEN COUNT(t."paymentMethod")
+           WHEN type = 'EARNINGS' OR type = 'SPENDINGS' THEN SUM(t."amount")
+        END "value",
+        json_build_object('id', "paymentMethods".id,'name',"paymentMethods".name, 'address', "paymentMethods".address, 'provider', "paymentMethods".provider, 'description', "paymentMethods".description) as "paymentMethod"
+      FROM transactions t
+      LEFT JOIN "paymentMethods"
+        ON "paymentMethods".id = t."paymentMethod"
+      WHERE
+        (type = 'EARNINGS' AND t.amount > 0) OR (type = 'SPENDINGS' AND t.amount < 0) OR (type = 'COUNT')
+      GROUP BY
+        t."paymentMethod", "paymentMethods".id;
+$$;
+```
+
+---
+
+### `get_monthly_balance(months bigint)`
+
+```sql
+create function get_monthly_balance(months bigint)
+    returns TABLE(year bigint, month bigint, sum double precision)
+    language sql
+as
+$$
+  SELECT
+    extract(YEAR FROM transactions.date) as Year,
+    extract(MONTH FROM transactions.date) as Month,
+    SUM(transactions.amount)
+  FROM
+    transactions
+  GROUP BY
+    extract(MONTH FROM transactions.date),
+    extract(YEAR FROM transactions.date)
+  ORDER BY 
+    extract(YEAR FROM transactions.date) DESC,
+    extract(MONTH FROM transactions.date) DESC
+  LIMIT months;
+$$;
+```
+---
+
+### `get_monthly_balance_avg(months bigint)`
+
+```sql
+create function get_monthly_balance_avg(months bigint)
+    returns double precision
+    language sql
+as
+$$
+  SELECT avg(sum) FROM get_monthly_balance(months);
+$$;
+```
+
+---
 
 ### `getIncome(userId uuid, startDate Date, endDate Date)`
 
